@@ -1,6 +1,14 @@
-# Never commit browser password exports or locker backups
+# Never commit browser password exports, lockers or backups
 *.csv
 password-locker-backup-*.json
+locker*.json
 *.zip
 .DS_Store
 Thumbs.db
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+build/
+dist/

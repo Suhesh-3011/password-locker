@@ -1,5 +1,11 @@
 #!/bin/sh
-# First-time install helper: serves Password Locker on this computer so the browser can install it as an app.
+# Starts Password Locker from its source code. The first run sets it up, which needs internet once.
+set -e
 cd "$(dirname "$0")"
-( sleep 1; (open http://localhost:8765/ || xdg-open http://localhost:8765/) >/dev/null 2>&1 ) &
-python3 -m http.server 8765 --bind 127.0.0.1
+if [ ! -f .venv/ready ]; then
+  echo "Setting up Password Locker, this takes a minute..."
+  python3 -m venv .venv
+  .venv/bin/python -m pip install --quiet "PySide6-Essentials>=6.7" "cryptography>=42"
+  touch .venv/ready
+fi
+exec .venv/bin/python -m password_locker
