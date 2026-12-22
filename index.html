@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#111827">
+<title>Password Locker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f1419; --panel: #182029; --panel2: #1f2933; --line: #2c3a47;
+    --text: #e6edf3; --muted: #8b9bab; --accent: #3ddc97; --accent-ink: #062016;
+    --danger: #ff6b6b; --warn: #f5c451; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  [hidden] { display: none !important; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  p.muted, .muted { color: var(--muted); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { width: 28px; height: 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .gate { max-width: 420px; margin: 10vh auto 0; }
+  .gate .brand { margin-bottom: 18px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input, textarea, select {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); font: inherit; }
+  textarea { min-height: 72px; resize: vertical; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); padding: 9px 14px; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.danger { color: var(--danger); }
+  button.small { padding: 5px 9px; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > input { flex: 1; }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  .error { color: var(--danger); font-size: 14px; min-height: 20px; margin-top: 10px; }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; transition: width .2s, background .2s; }
+  .meter-label { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .toolbar input { flex: 1; }
+  .list { display: grid; gap: 10px; }
+  .entry { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .entry-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .entry-title { font-weight: 600; font-size: 16px; word-break: break-word; }
+  .entry-title a { color: inherit; }
+  .entry-user { color: var(--muted); font-size: 14px; word-break: break-all; }
+  .entry-pw { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 8px 0; word-break: break-all; }
+  .entry-notes { color: var(--muted); font-size: 13px; white-space: pre-wrap; margin-bottom: 8px; }
+  .entry-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .empty { text-align: center; padding: 40px 16px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px; width: min(480px, calc(100vw - 24px)); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .gen-out { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; padding: 12px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; word-break: break-all; min-height: 48px; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 12px; }
+  .checks label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 14px; }
+  .checks input, input[type=range] { width: auto; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .section { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+  .section:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 9px 16px; border-radius: 8px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+  .notice { font-size: 13px; color: var(--warn); margin-top: 12px; }
+  .count { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  details.howto { margin-top: 10px; font-size: 14px; }
+  details.howto summary { cursor: pointer; color: var(--accent); }
+  details.howto ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); }
+  details.howto li { margin-bottom: 4px; }
+  .stats { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; }
+  .stats div { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .radio { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; color: var(--text); font-size: 14px; }
+  .radio input { width: auto; margin-top: 3px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .chip { border-radius: 999px; padding: 5px 12px; font-size: 13px; background: var(--panel); }
+  .chip .n { color: var(--muted); margin-left: 4px; }
+  .chip.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .chip.active .n { color: var(--accent-ink); opacity: .7; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .3px; text-transform: uppercase;
+    color: var(--accent); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin-left: 8px; vertical-align: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <!-- First run: create master password -->
+  <section id="setup" class="gate card" hidden>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lockIcon"/></svg><h1>Password Locker</h1></div>
+    <h2>Create your master password</h2>
+    <p class="muted">This one password unlocks everything else. Your passwords are encrypted with it and stored only on this device.</p>
+    <form id="setupForm" autocomplete="off">
+      <label for="setupPw">Master password</label>
+      <input id="setupPw" type="password" required minlength="8" autocomplete="new-password">
+      <div class="meter"><div id="setupMeter"></div></div>
+      <div class="meter-label" id="setupMeterLabel">&nbsp;</div>
+      <label for="setupPw2">Confirm master password</label>
+      <input id="setupPw2" type="password" required autocomplete="new-password">
+      <p class="notice">⚠ There is no way to recover a forgotten master password. Write it down somewhere safe.</p>
+      <div class="error" id="setupError"></div>
+      <div class="actions"><button type="button" id="setupImport">Restore from backup…</button><button class="primary" type="submit">Create locker</button></div>
+    </form>
+  </section>
+
+  <!-- Unlock -->
+  <section id="unlock" class="gate card" hidden>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lockIcon"/></svg><h1>Password Locker</h1></div>
+    <form id="unlockForm" autocomplete="off">
+      <label for="unlockPw">Master password</label>
+      <input id="unlockPw" type="password" required autocomplete="current-password" autofocus>
+      <div class="error" id="unlockError"></div>
+      <div class="actions"><button class="primary" type="submit" id="unlockBtn">Unlock</button></div>
+    </form>
+  </section>
+
+  <!-- Vault -->
+  <section id="vault" hidden>
+    <header class="top">
+      <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#lockIcon"/></svg><h1>Password Locker</h1></div>
+      <div class="row">
+        <button id="genBtn">Generator</button>
+        <button id="settingsBtn">Settings</button>
+        <button id="lockBtn">🔒 Lock</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search by site, username, category or notes…" autocomplete="off">
+      <button class="primary" id="addBtn">+ Add</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="count" id="count"></div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<!-- Add / edit entry -->
+<dialog id="entryDialog">
+  <form id="entryForm" method="dialog" autocomplete="off">
+    <h2 id="entryDialogTitle">Add password</h2>
+    <label for="fTitle">Name / site *</label>
+    <input id="fTitle" required maxlength="200" placeholder="e.g. Gmail">
+    <label for="fUser">Username / email</label>
+    <input id="fUser" maxlength="300" autocomplete="off">
+    <label for="fCat">Category</label>
+    <input id="fCat" maxlength="40" list="catList" placeholder="e.g. Banking (pick one or type a new one)" autocomplete="off">
+    <datalist id="catList"></datalist>
+    <label for="fPw">Password *</label>
+    <div class="row">
+      <input id="fPw" type="password" required maxlength="1000" autocomplete="new-password">
+      <button type="button" class="small" id="fPwToggle">Show</button>
+      <button type="button" class="small" id="fPwGen">Generate</button>
+    </div>
+    <div class="meter"><div id="fMeter"></div></div>
+    <div class="meter-label" id="fMeterLabel">&nbsp;</div>
+    <label for="fUrl">Website URL</label>
+    <input id="fUrl" maxlength="500" placeholder="https://…">
+    <label for="fNotes">Notes</label>
+    <textarea id="fNotes" maxlength="5000"></textarea>
+    <div class="actions">
+      <button type="button" class="danger" id="entryDelete" hidden>Delete</button>
+      <span style="flex:1"></span>
+      <button type="button" id="entryCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Generator -->
+<dialog id="genDialog">
+  <h2>Password generator</h2>
+  <div class="gen-out" id="genOut"></div>
+  <div class="meter"><div id="gMeter"></div></div>
+  <div class="meter-label" id="gMeterLabel">&nbsp;</div>
+  <label>Length: <strong id="genLenVal">20</strong></label>
+  <div class="row"><input type="range" id="genLen" min="8" max="64" value="20"></div>
+  <div class="checks">
+    <label><input type="checkbox" id="genUpper" checked> A–Z</label>
+    <label><input type="checkbox" id="genLower" checked> a–z</label>
+    <label><input type="checkbox" id="genDigits" checked> 0–9</label>
+    <label><input type="checkbox" id="genSymbols" checked> !@#$…</label>
+    <label><input type="checkbox" id="genAmbig"> Avoid look-alikes (O0Il1)</label>
+  </div>
+  <div class="actions">
+    <button type="button" id="genClose">Close</button>
+    <button type="button" id="genAgain">↻ New</button>
+    <button type="button" id="genCopy">Copy</button>
+    <button type="button" class="primary" id="genUse" hidden>Use this</button>
+  </div>
+</dialog>
+
+<!-- Settings -->
+<dialog id="settingsDialog">
+  <h2>Settings</h2>
+  <div class="section">
+    <strong>Change master password</strong>
+    <form id="changeForm" autocomplete="off">
+      <label for="cOld">Current master password</label>
+      <input id="cOld" type="password" required autocomplete="current-password">
+      <label for="cNew">New master password</label>
+      <input id="cNew" type="password" required minlength="8" autocomplete="new-password">
+      <label for="cNew2">Confirm new master password</label>
+      <input id="cNew2" type="password" required autocomplete="new-password">
+      <div class="error" id="changeError"></div>
+      <div class="actions"><button class="primary" type="submit">Change password</button></div>
+    </form>
+  </div>
+  <div class="section">
+    <strong>Import from your browser</strong>
+    <p class="muted" style="margin:6px 0 0">Bring in passwords saved in Chrome, Edge, Firefox or Safari. First export them from the browser as a CSV file, then pick that file here.</p>
+    <details class="howto">
+      <summary>How do I export from my browser?</summary>
+      <ul>
+        <li><strong>Chrome:</strong> Settings → Passwords and autofill → Google Password Manager → Settings → Export passwords</li>
+        <li><strong>Edge:</strong> Settings → Passwords (under Profiles) → ⋯ (More actions) → Export passwords</li>
+        <li><strong>Firefox:</strong> open <code>about:logins</code> → ⋯ menu → Export Passwords</li>
+        <li><strong>Safari / Mac:</strong> Passwords app → File → Export All Passwords to File (older Macs: Safari → File → Export → Passwords)</li>
+      </ul>
+    </details>
+    <div class="actions" style="justify-content:flex-start">
+      <button type="button" id="csvBtn">Import CSV file…</button>
+    </div>
+  </div>
+  <div class="section">
+    <strong>Backup</strong>
+    <p class="muted" style="margin:6px 0 0">The backup file stays encrypted with your master password. Keep a copy somewhere safe (USB drive, cloud folder).</p>
+    <div class="actions" style="justify-content:flex-start">
+      <button type="button" id="exportBtn">Download backup</button>
+      <button type="button" id="importBtn">Restore from backup…</button>
+    </div>
+  </div>
+  <div class="section">
+    <strong>Auto-lock</strong>
+    <div class="row" style="margin-top:8px">
+      <select id="autoLock">
+        <option value="1">After 1 minute idle</option>
+        <option value="5">After 5 minutes idle</option>
+        <option value="15">After 15 minutes idle</option>
+        <option value="60">After 1 hour idle</option>
+      </select>
+    </div>
+  </div>
+  <div class="section">
+    <strong class="danger" style="color:var(--danger)">Danger zone</strong>
+    <div class="actions" style="justify-content:flex-start"><button type="button" class="danger" id="wipeBtn">Delete locker from this device</button></div>
+  </div>
+  <div class="actions"><button type="button" id="settingsClose">Close</button></div>
+</dialog>
+
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+
+<!-- Browser import preview -->
+<dialog id="csvDialog">
+  <h2>Import passwords</h2>
+  <p class="muted" id="csvSource" style="margin:0"></p>
+  <div class="stats" id="csvStats"></div>
+  <div id="csvConflictBox">
+    <strong style="font-size:14px">When a login is already in your locker with a different password:</strong>
+    <label class="radio"><input type="radio" name="csvConflict" value="replace" checked> Use the imported password (the old one is kept in the entry's notes)</label>
+    <label class="radio"><input type="radio" name="csvConflict" value="keep"> Keep my locker's password, skip the imported one</label>
+  </div>
+  <label for="csvCat">Put imported passwords in category (optional)</label>
+  <input id="csvCat" maxlength="40" list="catList" placeholder="e.g. Imported" autocomplete="off">
+  <p class="notice">⚠ The CSV file you exported is <strong>not encrypted</strong> — anyone who opens it can read every password. Delete it (and empty your Trash / Recycle Bin) once the import is done.</p>
+  <div class="actions">
+    <button type="button" id="csvCancel">Cancel</button>
+    <button type="button" class="primary" id="csvGo">Import</button>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="lockIcon" viewBox="0 0 64 64">
+    <rect x="10" y="28" width="44" height="30" rx="6" fill="#3ddc97"/>
+    <path d="M20 28v-8a12 12 0 0 1 24 0v8" fill="none" stroke="#3ddc97" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="32" cy="41" r="4.5" fill="#062016"/><rect x="30" y="43" width="4" height="8" rx="2" fill="#062016"/>
+  </symbol>
+</svg>
+
+<script>
+"use strict";
+(() => {
+  const STORE = "pwlocker.vault.v1";
+  const SETTINGS = "pwlocker.settings.v1";
+  const ITERATIONS = 600000; // PBKDF2-SHA256, OWASP 2023 recommendation
+  const CLIPBOARD_CLEAR_MS = 30000;
+  const te = new TextEncoder(), td = new TextDecoder();
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- encoding helpers ----------
+  function toB64(buf) {
+    const a = new Uint8Array(buf); let s = "";
+    for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function fromB64(s) {
+    const bin = atob(s), a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return a;
+  }
+
+  // ---------- crypto ----------
+  async function deriveKey(password, salt, iterations) {
+    const base = await crypto.subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function sealVault(s) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, s.key,
+      te.encode(JSON.stringify({ entries: s.entries })));
+    return { app: "password-locker", v: 1, kdf: "PBKDF2-SHA256", iter: s.iter,
+             salt: toB64(s.salt), iv: toB64(iv), ct: toB64(ct) };
+  }
+  function validBlob(b) {
+    return b && typeof b === "object" && b.v === 1 && b.kdf === "PBKDF2-SHA256" &&
+      Number.isInteger(b.iter) && b.iter >= 100000 && b.iter <= 10000000 &&
+      typeof b.salt === "string" && typeof b.iv === "string" && typeof b.ct === "string";
+  }
+  async function openVault(blob, password) {
+    const salt = fromB64(blob.salt);
+    const key = await deriveKey(password, salt, blob.iter);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(blob.iv) }, key, fromB64(blob.ct));
+    const data = JSON.parse(td.decode(pt));
+    return { key, salt, iter: blob.iter, entries: Array.isArray(data.entries) ? data.entries : [] };
+  }
+
+  // ---------- state ----------
+  let vault = null; // { key, salt, iter, entries }
+  const revealed = new Set();
+  let saving = Promise.resolve();
+
+  function readStored() {
+    try { const b = JSON.parse(localStorage.getItem(STORE)); return validBlob(b) ? b : null; }
+    catch { return null; }
+  }
+  function persist() {
+    saving = saving.then(async () => {
+      localStorage.setItem(STORE, JSON.stringify(await sealVault(vault)));
+    }).catch((e) => toast("Could not save: " + e.message));
+    return saving;
+  }
+  function settings() {
+    try { return Object.assign({ autoLock: 5 }, JSON.parse(localStorage.getItem(SETTINGS)) || {}); }
+    catch { return { autoLock: 5 }; }
+  }
+
+  // ---------- UI helpers ----------
+  function show(view) { for (const v of ["setup", "unlock", "vault"]) $(v).hidden = v !== view; }
+  let toastTimer;
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+  function el(tag, props = {}, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "onclick") n.addEventListener("click", v); else if (k in n) n[k] = v; else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  }
+  function safeUrl(u) {
+    if (!u) return null;
+    try { const x = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : "https://" + u);
+          return (x.protocol === "https:" || x.protocol === "http:") ? x.href : null; }
+    catch { return null; }
+  }
+
+  let clipTimer;
+  async function copy(text, what) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = el("textarea", { value: text }); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+    }
+    toast(`${what} copied — clipboard clears in 30s`);
+    clearTimeout(clipTimer);
+    clipTimer = setTimeout(() => { navigator.clipboard?.writeText("").catch(() => {}); }, CLIPBOARD_CLEAR_MS);
+  }
+
+  // ---------- strength ----------
+  function strength(pw) {
+    if (!pw) return { score: 0, label: "\u00a0" };
+    let pool = 0;
+    if (/[a-z]/.test(pw)) pool += 26; if (/[A-Z]/.test(pw)) pool += 26;
+    if (/[0-9]/.test(pw)) pool += 10; if (/[^a-zA-Z0-9]/.test(pw)) pool += 33;
+    let bits = pw.length * Math.log2(Math.max(pool, 2));
+    if (/^(.)\1+$/.test(pw)) bits = Math.min(bits, 10);
+    if (/password|123456|qwerty|letmein|admin/i.test(pw)) bits = Math.min(bits, 20);
+    const levels = [[28, "Very weak", "#ff6b6b"], [45, "Weak", "#ff9f5a"], [60, "Fair", "#f5c451"], [80, "Strong", "#7bd88f"], [Infinity, "Very strong", "#3ddc97"]];
+    const [, label, color] = levels.find(([max]) => bits < max);
+    return { score: Math.min(bits / 100, 1), label: `${label} · ~${Math.round(bits)} bits`, color };
+  }
+  function meter(input, bar, label) {
+    const s = strength(input.value);
+    $(bar).style.width = (s.score * 100) + "%"; $(bar).style.background = s.color || "transparent";
+    $(label).textContent = s.label;
+  }
+
+  // ---------- generator ----------
+  const SETS = {
+    upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", lower: "abcdefghijklmnopqrstuvwxyz",
+    digits: "0123456789", symbols: "!@#$%^&*()-_=+[]{};:,.?/~",
+  };
+  function randInt(n) { // unbiased
+    const max = Math.floor(0x100000000 / n) * n, buf = new Uint32Array(1);
+    do crypto.getRandomValues(buf); while (buf[0] >= max);
+    return buf[0] % n;
+  }
+  function generate(len, opts) {
+    const strip = (s) => opts.ambig ? s.replace(/[O0Il1|]/g, "") : s;
+    const sets = Object.keys(SETS).filter((k) => opts[k]).map((k) => strip(SETS[k]));
+    if (!sets.length) return "";
+    const all = sets.join("");
+    const chars = sets.map((s) => s[randInt(s.length)]); // at least one of each chosen set
+    while (chars.length < len) chars.push(all[randInt(all.length)]);
+    for (let i = chars.length - 1; i > 0; i--) { const j = randInt(i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+    return chars.join("");
+  }
+  let genTarget = null;
+  function regen() {
+    $("genLenVal").textContent = $("genLen").value;
+    const pw = generate(+$("genLen").value, {
+      upper: $("genUpper").checked, lower: $("genLower").checked, digits: $("genDigits").checked,
+      symbols: $("genSymbols").checked, ambig: $("genAmbig").checked });
+    $("genOut").textContent = pw || "Pick at least one character type";
+    const s = strength(pw); $("gMeter").style.width = s.score * 100 + "%"; $("gMeter").style.background = s.color || "transparent";
+    $("gMeterLabel").textContent = s.label;
+  }
+  function openGenerator(target) {
+    genTarget = target; $("genUse").hidden = !target; regen(); $("genDialog").showModal();
+  }
+
+  // ---------- rendering ----------
+  const DEFAULT_CATEGORIES = ["Email", "Social", "Banking", "Shopping", "Work", "Entertainment"];
+  const UNCAT = "\u0000uncategorized";
+  let activeCat = null; // null = all
+  const catOf = (e) => (e.category || "").trim();
+  function categories() {
+    const counts = new Map();
+    for (const e of vault.entries) { const c = catOf(e) || UNCAT; counts.set(c, (counts.get(c) || 0) + 1); }
+    return counts;
+  }
+  function renderChips(counts) {
+    const chips = $("chips"); chips.replaceChildren();
+    if (activeCat !== null && !counts.has(activeCat)) activeCat = null;
+    const named = [...counts.keys()].filter((c) => c !== UNCAT).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    if (!named.length) return; // no categories in use yet: keep the screen simple
+    const chip = (label, key, n) => chips.append(el("button", {
+      className: "chip" + (activeCat === key ? " active" : ""), onclick: () => { activeCat = key; render(); } },
+      label, el("span", { className: "n", textContent: String(n) })));
+    chip("All", null, vault.entries.length);
+    for (const c of named) chip(c, c, counts.get(c));
+    if (counts.has(UNCAT)) chip("Uncategorized", UNCAT, counts.get(UNCAT));
+  }
+  function fillCategoryList() {
+    const names = new Map();
+    for (const c of [...DEFAULT_CATEGORIES, ...vault.entries.map(catOf)]) if (c && !names.has(c.toLowerCase())) names.set(c.toLowerCase(), c);
+    $("catList").replaceChildren(...[...names.values()].sort().map((c) => el("option", { value: c })));
+  }
+  function render() {
+    const q = $("search").value.trim().toLowerCase();
+    const list = $("list"); list.replaceChildren();
+    renderChips(categories());
+    const items = vault.entries
+      .filter((e) => activeCat === null || (activeCat === UNCAT ? !catOf(e) : catOf(e) === activeCat))
+      .filter((e) => !q || [e.title, e.username, e.url, e.notes, e.category].some((f) => (f || "").toLowerCase().includes(q)))
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    $("count").textContent = vault.entries.length
+      ? (q || activeCat !== null ? `${items.length} of ${vault.entries.length} entries` : `${vault.entries.length} entr${vault.entries.length === 1 ? "y" : "ies"}`) : "";
+    if (!vault.entries.length) {
+      list.append(el("div", { className: "empty" }, "Your locker is empty. Click ", el("strong", { textContent: "+ Add" }),
+        " to save your first password, or ",
+        el("button", { className: "small", textContent: "import from your browser", onclick: () => startCsv() }), "."));
+      return;
+    }
+    if (!items.length) { list.append(el("div", { className: "empty", textContent: "No matches." })); return; }
+    for (const e of items) {
+      const url = safeUrl(e.url), open = revealed.has(e.id);
+      list.append(el("article", { className: "entry" },
+        el("div", { className: "entry-head" },
+          el("div", { className: "entry-title" },
+            url ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: e.title }) : e.title,
+            catOf(e) && activeCat === null ? el("span", { className: "badge", textContent: catOf(e) }) : null),
+          el("button", { className: "small", textContent: "Edit", onclick: () => openEntry(e) })),
+        e.username ? el("div", { className: "entry-user", textContent: e.username }) : null,
+        el("div", { className: "entry-pw", textContent: open ? e.password : "•".repeat(Math.min(e.password.length, 16)) }),
+        e.notes ? el("div", { className: "entry-notes", textContent: e.notes }) : null,
+        el("div", { className: "entry-btns" },
+          el("button", { className: "small", textContent: "Copy password", onclick: () => copy(e.password, "Password") }),
+          e.username ? el("button", { className: "small", textContent: "Copy username", onclick: () => copy(e.username, "Username") }) : null,
+          el("button", { className: "small", textContent: open ? "Hide" : "Show",
+            onclick: () => { open ? revealed.delete(e.id) : revealed.add(e.id); render(); } }))));
+    }
+  }
+
+  // ---------- entry dialog ----------
+  let editing = null;
+  function openEntry(entry) {
+    editing = entry || null;
+    $("entryDialogTitle").textContent = entry ? "Edit password" : "Add password";
+    $("fTitle").value = entry?.title || ""; $("fUser").value = entry?.username || "";
+    $("fCat").value = entry?.category || (activeCat && activeCat !== UNCAT ? activeCat : ""); fillCategoryList();
+    $("fPw").value = entry?.password || ""; $("fUrl").value = entry?.url || ""; $("fNotes").value = entry?.notes || "";
+    $("fPw").type = "password"; $("fPwToggle").textContent = "Show";
+    $("entryDelete").hidden = !entry;
+    meter($("fPw"), "fMeter", "fMeterLabel");
+    $("entryDialog").showModal(); $("fTitle").focus();
+  }
+  $("entryForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const data = { title: $("fTitle").value.trim(), username: $("fUser").value.trim(), category: matchCategory($("fCat").value), password: $("fPw").value,
+                   url: $("fUrl").value.trim(), notes: $("fNotes").value };
+    if (!data.title || !data.password) return;
+    const now = new Date().toISOString();
+    if (editing) Object.assign(editing, data, { updated: now });
+    else vault.entries.push({ id: crypto.randomUUID ? crypto.randomUUID() : toB64(crypto.getRandomValues(new Uint8Array(12))), ...data, created: now, updated: now });
+    await persist(); $("entryDialog").close(); render(); toast("Saved");
+  });
+  // Reuse the existing spelling of a category ("banking" -> "Banking") so they don't split into duplicates.
+  function matchCategory(v) {
+    v = v.trim().replace(/\s+/g, " "); if (!v) return "";
+    const known = [...vault.entries.map(catOf), ...DEFAULT_CATEGORIES].find((c) => c && c.toLowerCase() === v.toLowerCase());
+    return known || v;
+  }
+  $("entryCancel").onclick = () => $("entryDialog").close();
+  $("entryDelete").onclick = async () => {
+    if (!editing || !confirm(`Delete "${editing.title}"? This cannot be undone.`)) return;
+    vault.entries = vault.entries.filter((e) => e !== editing);
+    await persist(); $("entryDialog").close(); render(); toast("Deleted");
+  };
+  $("fPwToggle").onclick = () => { const p = $("fPw"); p.type = p.type === "password" ? "text" : "password"; $("fPwToggle").textContent = p.type === "password" ? "Show" : "Hide"; };
+  $("fPwGen").onclick = () => openGenerator($("fPw"));
+  $("fPw").addEventListener("input", () => meter($("fPw"), "fMeter", "fMeterLabel"));
+
+  // ---------- generator wiring ----------
+  for (const id of ["genLen", "genUpper", "genLower", "genDigits", "genSymbols", "genAmbig"]) $(id).addEventListener("input", regen);
+  $("genAgain").onclick = regen;
+  $("genCopy").onclick = () => { const t = $("genOut").textContent; if (!t.startsWith("Pick")) copy(t, "Password"); };
+  $("genUse").onclick = () => {
+    const t = $("genOut").textContent; if (t.startsWith("Pick")) return;
+    genTarget.value = t; genTarget.type = "text"; $("fPwToggle").textContent = "Hide";
+    meter($("fPw"), "fMeter", "fMeterLabel"); $("genDialog").close();
+  };
+  $("genClose").onclick = () => $("genDialog").close();
+  $("genBtn").onclick = () => openGenerator(null);
+
+  // ---------- setup / unlock / lock ----------
+  $("setupPw").addEventListener("input", () => meter($("setupPw"), "setupMeter", "setupMeterLabel"));
+  $("setupForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const pw = $("setupPw").value;
+    if (pw.length < 8) return ($("setupError").textContent = "Use at least 8 characters (longer is better).");
+    if (pw !== $("setupPw2").value) return ($("setupError").textContent = "The two passwords don't match.");
+    $("setupError").textContent = "Creating…";
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    vault = { key: await deriveKey(pw, salt, ITERATIONS), salt, iter: ITERATIONS, entries: [] };
+    await persist();
+    $("setupForm").reset(); $("setupError").textContent = "";
+    enterVault();
+  });
+
+  $("unlockForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const blob = readStored(); if (!blob) return boot();
+    $("unlockBtn").disabled = true; $("unlockError").textContent = "Unlocking…";
+    try {
+      vault = await openVault(blob, $("unlockPw").value);
+      $("unlockForm").reset(); $("unlockError").textContent = "";
+      enterVault();
+    } catch {
+      $("unlockError").textContent = "Wrong master password.";
+      $("unlockPw").select();
+    } finally { $("unlockBtn").disabled = false; }
+  });
+
+  function enterVault() { revealed.clear(); activeCat = null; $("search").value = ""; show("vault"); render(); armAutoLock(); }
+
+  function lock() {
+    vault = null; editing = null; pendingImport = null; revealed.clear(); activeCat = null; $("chips").replaceChildren(); $("count").textContent = "";
+    $("list").replaceChildren();
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    show("unlock"); $("unlockPw").focus();
+  }
+  $("lockBtn").onclick = lock;
+
+  // ---------- auto-lock ----------
+  let idleTimer;
+  function armAutoLock() {
+    clearTimeout(idleTimer);
+    if (vault) idleTimer = setTimeout(() => { lock(); toast("Locked after inactivity"); }, settings().autoLock * 60000);
+  }
+  for (const evt of ["pointerdown", "keydown", "mousemove", "touchstart", "scroll"])
+    document.addEventListener(evt, armAutoLock, { passive: true });
+
+  // ---------- settings ----------
+  $("settingsBtn").onclick = () => { $("autoLock").value = String(settings().autoLock); $("changeError").textContent = ""; $("settingsDialog").showModal(); };
+  $("settingsClose").onclick = () => $("settingsDialog").close();
+  $("autoLock").onchange = () => {
+    localStorage.setItem(SETTINGS, JSON.stringify({ ...settings(), autoLock: +$("autoLock").value })); armAutoLock(); toast("Auto-lock updated");
+  };
+  $("changeForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const err = $("changeError");
+    if ($("cNew").value.length < 8) return (err.textContent = "Use at least 8 characters.");
+    if ($("cNew").value !== $("cNew2").value) return (err.textContent = "New passwords don't match.");
+    err.textContent = "Checking…";
+    try { await openVault(readStored(), $("cOld").value); }
+    catch { return (err.textContent = "Current master password is wrong."); }
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    vault.key = await deriveKey($("cNew").value, salt, ITERATIONS); vault.salt = salt; vault.iter = ITERATIONS;
+    await persist(); $("changeForm").reset(); err.textContent = ""; toast("Master password changed");
+  });
+
+  $("exportBtn").onclick = async () => {
+    await saving;
+    const blob = new Blob([localStorage.getItem(STORE)], { type: "application/json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: `password-locker-backup-${new Date().toISOString().slice(0, 10)}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast("Backup downloaded (still encrypted)");
+  };
+  const startImport = () => { $("importFile").value = ""; $("importFile").click(); };
+  $("importBtn").onclick = startImport; $("setupImport").onclick = startImport;
+  $("importFile").addEventListener("change", async () => {
+    const file = $("importFile").files[0]; if (!file) return;
+    let blob;
+    try { blob = JSON.parse(await file.text()); } catch { return alert("That file isn't a Password Locker backup."); }
+    if (!validBlob(blob)) return alert("That file isn't a Password Locker backup.");
+    const pw = prompt("Enter the master password that this backup was made with:");
+    if (pw == null) return;
+    let opened;
+    try { opened = await openVault(blob, pw); } catch { return alert("Wrong master password for this backup."); }
+    if (readStored() && !confirm(`Replace your current locker with this backup (${opened.entries.length} entries)? Your master password becomes the backup's password.`)) return;
+    vault = opened; await persist();
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    enterVault(); toast(`Restored ${opened.entries.length} entries`);
+  });
+
+  $("wipeBtn").onclick = () => {
+    const ans = prompt('This permanently deletes every saved password on this device.\nDownload a backup first if you need one.\n\nType DELETE to confirm:');
+    if (ans !== "DELETE") return;
+    localStorage.removeItem(STORE); vault = null;
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    boot(); toast("Locker deleted");
+  };
+
+  // ---------- browser (CSV) import ----------
+  // RFC 4180 parser: quoted fields, "" escapes, commas/newlines inside quotes, CRLF, BOM.
+  function parseCSV(text) {
+    text = text.replace(/^\uFEFF/, "");
+    const rows = []; let row = [], field = "", i = 0, quoted = false;
+    while (i < text.length) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i += 2; continue; } quoted = false; i++; continue; }
+        field += c; i++; continue;
+      }
+      if (c === '"' && field === "") { quoted = true; i++; continue; }
+      if (c === ",") { row.push(field); field = ""; i++; continue; }
+      if (c === "\r" || c === "\n") {
+        row.push(field); field = ""; rows.push(row); row = [];
+        i += (c === "\r" && text[i + 1] === "\n") ? 2 : 1; continue;
+      }
+      field += c; i++;
+    }
+    if (field !== "" || row.length) { row.push(field); rows.push(row); }
+    return rows.filter((r) => r.some((f) => f.trim() !== ""));
+  }
+  const COLS = {
+    title: ["name", "title", "account", "site"],
+    url: ["url", "login_uri", "website", "web site", "origin", "hostname"],
+    username: ["username", "login_username", "user", "login", "email", "user name"],
+    password: ["password", "login_password", "pass"],
+    notes: ["note", "notes", "comments", "extra"],
+  };
+  function hostOf(u) {
+    try { return new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : "https://" + u).hostname.replace(/^www\./, "").toLowerCase(); }
+    catch { return (u || "").trim().toLowerCase(); }
+  }
+  function niceTitle(host, url) {
+    if (!host) return url || "Untitled";
+    if (host.startsWith("android:") || /^[a-z]+:\/\//.test(host)) return host;
+    const parts = host.split(".");
+    const base = parts.length > 2 && parts[parts.length - 2].length <= 3 ? parts[parts.length - 3] : parts[parts.length - 2] || parts[0];
+    return base ? base.charAt(0).toUpperCase() + base.slice(1) : host;
+  }
+  function detectSource(header) {
+    const h = header.join(",");
+    if (/httpRealm|formActionOrigin/i.test(h)) return "Firefox";
+    if (/otpauth/i.test(h)) return "Safari / Apple Passwords";
+    if (/^name,url,username,password/i.test(h)) return "Chrome / Edge";
+    return "CSV file";
+  }
+  function loginsFromCSV(text) {
+    const rows = parseCSV(text);
+    if (rows.length < 1) throw new Error("The file is empty.");
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    const idx = {};
+    for (const [k, names] of Object.entries(COLS)) idx[k] = header.findIndex((h) => names.includes(h));
+    if (idx.password < 0) throw new Error("Couldn't find a \"password\" column. Make sure this is a password export from your browser.");
+    const out = [];
+    for (const r of rows.slice(1)) {
+      const get = (k) => (idx[k] >= 0 ? (r[idx[k]] || "") : "");
+      const password = get("password"); if (!password) continue;
+      const url = get("url").trim(), host = hostOf(url);
+      const title = get("title").trim() || niceTitle(host, url);
+      out.push({ title, url, username: get("username").trim(), password, notes: get("notes").replace(/\r\n?/g, "\n") });
+    }
+    return { logins: out, source: detectSource(rows[0]) };
+  }
+  let pendingImport = null;
+  const keyOf = (e) => hostOf(e.url || e.title) + "\u0000" + (e.username || "").toLowerCase();
+  function planImport(logins) {
+    const existing = new Map(vault.entries.map((e) => [keyOf(e), e]));
+    const seen = new Set();
+    const plan = { add: [], same: 0, conflicts: [] };
+    for (const l of logins) {
+      const k = keyOf(l);
+      if (seen.has(k)) { plan.same++; continue; } // duplicate rows inside the file
+      seen.add(k);
+      const cur = existing.get(k);
+      if (!cur) plan.add.push(l);
+      else if (cur.password === l.password) plan.same++;
+      else plan.conflicts.push({ cur, l });
+    }
+    return plan;
+  }
+  function startCsv() { $("csvFile").value = ""; $("csvFile").click(); }
+  $("csvBtn").onclick = startCsv;
+  $("csvFile").addEventListener("change", async () => {
+    const file = $("csvFile").files[0]; if (!file || !vault) return;
+    let parsed;
+    try { parsed = loginsFromCSV(await file.text()); } catch (e) { return alert("Couldn't read that file. " + e.message); }
+    $("csvFile").value = "";
+    if (!parsed.logins.length) return alert("No passwords were found in that file.");
+    const plan = planImport(parsed.logins);
+    pendingImport = plan;
+    $("csvSource").textContent = `Read ${parsed.logins.length} saved password${parsed.logins.length === 1 ? "" : "s"} from ${file.name} (${parsed.source}).`;
+    const stat = (label, n) => el("div", {}, el("span", { textContent: label }), el("strong", { textContent: String(n) }));
+    $("csvStats").replaceChildren(stat("New — will be added", plan.add.length),
+      stat("Already in your locker — skipped", plan.same), stat("Different password than your locker", plan.conflicts.length));
+    $("csvConflictBox").hidden = !plan.conflicts.length;
+    $("csvCat").value = ""; fillCategoryList();
+    $("csvGo").disabled = !plan.add.length && !plan.conflicts.length;
+    $("csvGo").textContent = $("csvGo").disabled ? "Nothing new to import" : "Import";
+    $("settingsDialog").close(); $("csvDialog").showModal();
+  });
+  $("csvCancel").onclick = () => { pendingImport = null; $("csvDialog").close(); };
+  $("csvGo").onclick = async () => {
+    const plan = pendingImport; if (!plan || !vault) return;
+    const cat = matchCategory($("csvCat").value), now = new Date().toISOString();
+    const replace = document.querySelector('input[name="csvConflict"]:checked').value === "replace";
+    for (const l of plan.add) vault.entries.push({
+      id: crypto.randomUUID ? crypto.randomUUID() : toB64(crypto.getRandomValues(new Uint8Array(12))),
+      ...l, category: cat, created: now, updated: now });
+    let replaced = 0;
+    if (replace) for (const { cur, l } of plan.conflicts) {
+      const note = `Previous password (replaced by browser import ${now.slice(0, 10)}): ${cur.password}`;
+      cur.notes = cur.notes ? cur.notes + "\n" + note : note;
+      cur.password = l.password; cur.updated = now; replaced++;
+    }
+    await persist(); pendingImport = null; $("csvDialog").close();
+    activeCat = null; render();
+    toast(`Imported ${plan.add.length} new${replaced ? `, updated ${replaced}` : ""}. Now delete the CSV file!`);
+  };
+
+  $("addBtn").onclick = () => openEntry(null);
+  $("search").addEventListener("input", render);
+  document.addEventListener("keydown", (e) => {
+    if (vault && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); $("search").focus(); }
+  });
+
+  function boot() {
+    if (!window.crypto?.subtle) {
+      document.querySelector("main").textContent = "This browser can't run Password Locker (Web Crypto is unavailable). Open it in a current version of Chrome, Edge, Firefox or Safari.";
+      return;
+    }
+    show(readStored() ? "unlock" : "setup");
+    (readStored() ? $("unlockPw") : $("setupPw")).focus();
+  }
+  boot();
+
+  // ---------- offline app (service worker) ----------
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  // Ask the browser to keep our storage (so it isn't evicted when disk is low)
+  navigator.storage?.persist?.().catch(() => {});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Never commit browser password exports or locker backups
+*.csv
+password-locker-backup-*.json
+*.zip
+.DS_Store
+Thumbs.db
