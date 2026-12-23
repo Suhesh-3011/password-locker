@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.png binary
+# The old web version, kept only for moving passwords out; not part of the app
+legacy-web/** linguist-vendored
