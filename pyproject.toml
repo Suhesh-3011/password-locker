@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "password-locker"
+description = "Offline, encrypted password manager for the desktop"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = ["PySide6-Essentials>=6.7", "cryptography>=42"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller", "pillow"]
+
+[project.gui-scripts]
+password-locker = "password_locker.app:main"
+
+[tool.setuptools]
+packages = ["password_locker"]
+package-data = { password_locker = ["assets/*"] }
+
+[tool.setuptools.dynamic]
+version = { attr = "password_locker.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
